@@ -20,7 +20,7 @@ All event listings are free to submit. Staff review them before publication. No 
 
 ## What is working in the source
 
-The project contains implementation code for registration, verification, login, booking creation, availability checks, cancellation, staff decisions, room blocks and free event submissions. PostgreSQL transactions and role checks protect important actions. **Verification status (24 November 2026):** GitHub Actions passed 25 backend unit tests, the frontend production build, the high-severity production dependency audit, and a live PostgreSQL integration job. The integration job executes booking, staff-decision and promotion tests, plus a separate six-check account-registration and verification test. See `docs/task3-verified-test-evidence.md` and the linked GitHub Actions run. A 3–5 minute recording of the team's own application demonstration is still required for the course submission.
+The project contains implementation code for registration, verification, login, booking creation, availability checks, cancellation, staff decisions, room blocks and free event submissions. PostgreSQL transactions and role checks protect important actions. **Verification status (24 November 2026):** GitHub Actions passed 25 backend unit tests, the frontend production build, the high-severity production dependency audit, and a live PostgreSQL integration job. The integration job executes booking, staff-decision and promotion tests, plus a separate six-check account-registration and verification test. See `docs/task3-verified-test-evidence.md` and the linked GitHub Actions run. A demonstration MP4 has been supplied separately for assessment. Confirm its duration and content against the course requirements before submission.
 
 ## Install on Windows in five steps
 
@@ -35,7 +35,7 @@ CREATE DATABASE mccbs_task3;
 
 In pgAdmin's Query Tool, select `mccbs_task3` and execute the complete `database/schema.sql` file. This is a **fresh database setup script**, not a repeatable migration for an existing Task 3 database.
 
-**3. Configure the backend.** Inside `backend`, copy `.env.example` to a new `.env` file. Replace `PGPASSWORD`, `JWT_SECRET` (32 or more random characters), and `DEMO_PASSWORD` (10 or more characters). Never commit `.env`.
+**3. Configure the backend.** Inside `backend`, copy `.env.example` to a new `.env` file. Replace `PGPASSWORD`, `JWT_SECRET` (32 or more random characters), and `DEMO_PASSWORD` (10 or more characters). Set `CORS_ORIGIN=http://127.0.0.1:5173` to match the frontend host. Never commit `.env`.
 
 **4. Start the backend.** Open Command Prompt in `backend`:
 
@@ -60,7 +60,7 @@ npm install
 npm run dev
 ```
 
-Open <http://localhost:5173>. Keep both Command Prompt windows open. If you change the backend code, restart `npm start`.
+Open <http://127.0.0.1:5173>. Keep both Command Prompt windows open. If you change the backend code, restart `npm start`.
 
 ## Verify a newly created account
 
@@ -117,4 +117,8 @@ Run `npm run build` from `frontend` to check a production React build. A local b
 
 ## GitHub collaboration
 
-Work on `feature/task3-core-implementation`. Keep code reviews and commit evidence genuine. Add the Week 5–6 meeting records and the 3–5 minute working walkthrough before the final Task 3 submission. Do not commit your `.env` file, passwords or `node_modules` folders.
+Work on `feature/task3-core-implementation`. Keep code reviews and commit evidence genuine. Attach the confirmed Week 5–6 meeting records and the demonstration MP4 to the final Task 3 submission. Do not commit your `.env` file, passwords or `node_modules` folders.
+
+## Task 3 submission evidence register
+
+See [implementation evidence and sprint status](docs/task3-submission-evidence-register.md) for architecture mapping, acceptance scenarios, sprint issue references and remaining verification. Independent peer review and member-specific contribution evidence remain separate acceptance requirements.
