@@ -35,7 +35,7 @@ CREATE DATABASE mccbs_task3;
 
 In pgAdmin's Query Tool, select `mccbs_task3` and execute the complete `database/schema.sql` file. This is a **fresh database setup script**, not a repeatable migration for an existing Task 3 database.
 
-**3. Configure the backend.** Inside `backend`, copy `.env.example` to a new `.env` file. Replace `PGPASSWORD`, `JWT_SECRET` (32 or more random characters), and `DEMO_PASSWORD` (10 or more characters). Never commit `.env`.
+**3. Configure the backend.** Inside `backend`, copy `.env.example` to a new `.env` file. Replace `PGPASSWORD`, `JWT_SECRET` (32 or more random characters), and `DEMO_PASSWORD` (10 or more characters). Set `CORS_ORIGIN=http://127.0.0.1:5173` to match the frontend host. Never commit `.env`.
 
 **4. Start the backend.** Open Command Prompt in `backend`:
 
@@ -60,7 +60,7 @@ npm install
 npm run dev
 ```
 
-Open <http://localhost:5173>. Keep both Command Prompt windows open. If you change the backend code, restart `npm start`.
+Open <http://127.0.0.1:5173>. Keep both Command Prompt windows open. If you change the backend code, restart `npm start`.
 
 ## Verify a newly created account
 
