@@ -400,7 +400,7 @@ function StaffView({token}) {
       <div className="metric-secondary"><strong className="numeric">{summary.activeBlocks}</strong><span>Active room blocks</span></div>
     </section>
     {blockOpen&&<form id="room-block-form" className="filter-card room-block-form" onSubmit={block}>
-      <label>Room<select value={roomId} onChange={e=>setRoomId(e.target.value)} required><option value="">Choose a room</option>{blockRooms.map(r=><option value={r.room_id} key={r.room_id}>{r.room_name}</option>)}</select></label>
+      <label>Room<select aria-label="Room" value={roomId} onChange={e=>setRoomId(e.target.value)} required><option value="">Choose a room</option>{blockRooms.map(r=><option value={r.room_id} key={r.room_id}>{r.room_name}</option>)}</select></label>
       <label>Date<input type="date" value={date} onChange={e=>setDate(e.target.value)} required/></label>
       <label>Start time<input type="time" value={blockStart} onChange={e=>setBlockStart(e.target.value)} required/></label>
       <label>End time<input type="time" value={blockEnd} onChange={e=>setBlockEnd(e.target.value)} required/></label>
