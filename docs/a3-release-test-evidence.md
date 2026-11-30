@@ -14,7 +14,9 @@ The [application workflow](https://github.com/waheed239407/Melbourne-Community-C
 | Fresh PostgreSQL schema and seed | Passed in isolated CI database | Same integration log |
 | React production build | Passed | [Build log](https://github.com/waheed239407/Melbourne-Community-Centre-Booking-System/actions/runs/46462843217/job/142003439164) |
 | Backend dependency audit | 0 vulnerabilities reported | Unit log |
-| Chromium regression | [Current workflow status](https://github.com/waheed239407/Melbourne-Community-Centre-Booking-System/actions/runs/46462843389) | Browser workflow |
+| Chromium regression | 5 passed, 0 failed. [Completed workflow](https://github.com/waheed239407/Melbourne-Community-Centre-Booking-System/actions/runs/46462843389) | Browser workflow |
+
+Fresh browser screenshots: [GitHub Actions artifact](https://github.com/waheed239407/Melbourne-Community-Centre-Booking-System/actions/runs/46462843389/artifacts/15399142409).
 
 ## Requirement acceptance
 
@@ -35,8 +37,8 @@ The SMTP worker is opt-in. It excludes classroom demo addresses and records deli
 
 | State | Work |
 |---|---|
-| Completed | Source changes and test implementation, fresh database CI, unit tests and frontend build |
-| In verification | Browser regression, manual facility selector, room settings and CSV workflow |
+| Completed | Source changes and test implementation, fresh database CI, unit tests, frontend build and Chromium regression |
+| In verification | Manual facility selector, room settings and CSV workflow |
 | Outstanding | Real SMTP, complete client acceptance, formal accessibility and performance verification, Windows clean install, independent review, confirmed meeting records and RACI |
 
 Project collaboration: [PR #14](https://github.com/waheed239407/Melbourne-Community-Centre-Booking-System/pull/14), [release issue #15](https://github.com/waheed239407/Melbourne-Community-Centre-Booking-System/issues/15), [commit history](https://github.com/waheed239407/Melbourne-Community-Centre-Booking-System/commits/feature/a3-final-readiness/). The earlier [Task 3 issue register](https://github.com/waheed239407/Melbourne-Community-Centre-Booking-System/issues) and [board baseline](https://github.com/waheed239407/Melbourne-Community-Centre-Booking-System/commit/078c6ecd1090304891267f1488a36fc462de3741) remain available. This is a current status record, not a claim of historical board activity.
