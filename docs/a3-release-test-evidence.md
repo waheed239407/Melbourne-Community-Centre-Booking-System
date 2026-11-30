@@ -18,6 +18,12 @@ The [application workflow](https://github.com/waheed239407/Melbourne-Community-C
 
 Fresh browser screenshots: [GitHub Actions artifact](https://github.com/waheed239407/Melbourne-Community-Centre-Booking-System/actions/runs/46462843389/artifacts/15399142409).
 
+## Extended release checks
+
+The [application workflow on revision 193c4ff](https://github.com/waheed239407/Melbourne-Community-Centre-Booking-System/actions/runs/46466378127) passed the unit, database and frontend jobs again. The isolated room-search benchmark returned 100 successful responses from 100 concurrent requests, p95 93 ms, maximum 94 ms, total elapsed 108 ms. This is a read-only burst test, not evidence of 100 active authenticated users or sustained production load.
+
+The [expanded browser workflow](https://github.com/waheed239407/Melbourne-Community-Centre-Booking-System/actions/runs/46466378144) passed eight of nine checks, including the new facility filter, room settings, CSV download and keyboard navigation tests. The room closure test timed out while locating the room selector by its exact accessible name. Revision [d8e0896](https://github.com/waheed239407/Melbourne-Community-Centre-Booking-System/commit/d8e0896976848a5f9a07cd61e07a21c061d6f2b7) adds the explicit accessible name. The corrected workflow requires confirmation. [Screenshot artifact from the expanded run](https://github.com/waheed239407/Melbourne-Community-Centre-Booking-System/actions/runs/46466378144/artifacts/15400627959) contains the successful control screenshots.
+
 ## Requirement acceptance
 
 | Requirement | Implementation and observed result |
@@ -26,7 +32,7 @@ Fresh browser screenshots: [GitHub Actions artifact](https://github.com/waheed23
 | FR-02 to FR-04 Search and availability | Facility catalogue and filter added, positive and invalid filter tests passed |
 | FR-05 to FR-07 Booking and cancellation | Request, retrieval and cancellation smoke checks passed |
 | FR-08 to FR-09 Staff decisions | Staff list access, approval, rejection and overlap prevention passed |
-| FR-10 Room administration | Staff-only catalogue and settings, inactive-room exclusion and capacity changes passed. Flexible closure times available in interface, additional manual verification required |
+| FR-10 Room administration | Staff-only catalogue and settings, inactive-room exclusion and capacity changes passed. Flexible closure times are implemented. The browser locator issue was corrected and the end-to-end closure rerun remains to be confirmed |
 | FR-11 Notifications | Queued SMTP worker implemented, test transport success and failure tests passed. Real provider delivery remains unverified |
 | FR-12 Reporting | Staff-only CSV tested with rejected booking and contact-data exclusion. Confirm exact client report fields and format |
 | Community events | Submission, personal list, staff moderation and approved public listing passed |
@@ -38,8 +44,8 @@ The SMTP worker is opt-in. It excludes classroom demo addresses and records deli
 | State | Work |
 |---|---|
 | Completed | Source changes and test implementation, fresh database CI, unit tests, frontend build and Chromium regression |
-| In verification | Manual facility selector, room settings and CSV workflow |
-| Outstanding | Real SMTP, complete client acceptance, formal accessibility and performance verification, Windows clean install, independent review, confirmed meeting records and RACI |
+| In verification | Room closure rerun, Windows installation and final manual walkthrough |
+| Outstanding | Real SMTP, complete client acceptance, full accessibility and sustained mixed-workload performance verification, Windows clean install, independent review, confirmed meeting records and RACI |
 
 Project collaboration: [PR #14](https://github.com/waheed239407/Melbourne-Community-Centre-Booking-System/pull/14), [release issue #15](https://github.com/waheed239407/Melbourne-Community-Centre-Booking-System/issues/15), [commit history](https://github.com/waheed239407/Melbourne-Community-Centre-Booking-System/commits/feature/a3-final-readiness/). The earlier [Task 3 issue register](https://github.com/waheed239407/Melbourne-Community-Centre-Booking-System/issues) and [board baseline](https://github.com/waheed239407/Melbourne-Community-Centre-Booking-System/commit/078c6ecd1090304891267f1488a36fc462de3741) remain available. This is a current status record, not a claim of historical board activity.
 
