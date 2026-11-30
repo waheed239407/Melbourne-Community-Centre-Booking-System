@@ -35,7 +35,7 @@ p = replace("Select Request booking", "Select Request booking and submit. My boo
 replace("Choose Community events", "Choose Community events and select Post a free event. Enter the event details and submit for staff review. Approved events appear on the public noticeboard.")
 replace("The supplied Week 5 and 6 record", "The Week 5 and 6 meeting record lists the following dates and topics. Attendance and decisions require member confirmation.")
 replace("All sessions were scheduled", "Sessions were scheduled for 8:00 to 10:00 PM. The separate meeting record contains further detail. Final responsibilities and attendance require team confirmation.")
-replace("The live issue register", "The 30 November A3 workflow passed 30 unit tests, 29 PostgreSQL API checks, six account verification checks, a fresh schema and seed, and the frontend build. The dependency audit reported no vulnerabilities. Facility filtering, room settings and CSV access tests passed. Real SMTP, final usability and performance checks, team review and Windows installation remain to be confirmed (MCCBS project team 2026b).")
+replace("The live issue register", "The 30 November A3 workflow passed 30 unit tests, 29 PostgreSQL API checks, six account verification checks, five Chromium tests, a fresh schema and seed, and the frontend build. The dependency audit reported no vulnerabilities. Facility filtering, room settings and CSV access tests passed. Real SMTP, final usability and performance checks, team review and Windows installation remain to be confirmed (MCCBS project team 2026b).")
 
 # Add direct references to the release, test evidence and acceptance issue.
 replace("Repository:", "Release: " + base + "/tree/feature/a3-final-readiness")
