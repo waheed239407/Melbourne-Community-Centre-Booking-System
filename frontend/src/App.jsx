@@ -156,6 +156,9 @@ function SearchView({user,onBook,setView}) {
   const [start,setStart]=useState('18:00')
   const [end,setEnd]=useState('20:00')
   const [people,setPeople]=useState(10)
+  const [facility,setFacility]=useState('')
+  const [facilities,setFacilities]=useState([])
+  const [facilityError,setFacilityError]=useState('')
   const [rooms,setRooms]=useState([])
   const [busy,setBusy]=useState(true)
   const [error,setError]=useState('')
@@ -164,23 +167,26 @@ function SearchView({user,onBook,setView}) {
     setBusy(true);setError('')
     try {
       const query=`?minCapacity=${encodeURIComponent(people)}&startTime=${encodeURIComponent(new Date(`${date}T${start}`).toISOString())}&endTime=${encodeURIComponent(new Date(`${date}T${end}`).toISOString())}`
-      setRooms(await api(`/api/rooms${query}`))
+      setRooms(await api(`/api/rooms${query}${facility?`&facilityId=${encodeURIComponent(facility)}`:''}`))
     } catch(e){setError(e.message);setRooms([])} finally {setBusy(false)}
-  },[date,start,end,people])
+  },[date,start,end,people,facility])
   useEffect(()=>{loadRooms()},[]) // Initial availability check uses the displayed search values.
+  useEffect(()=>{api('/api/facilities').then(setFacilities).catch(e=>setFacilityError(e.message))},[])
   const choose=room=>{if(!user){setView('account');return}onBook({room,date,start,end,people})}
   return <main className="page">
-    <section className="hero"><p className="section-label">Room availability</p><h1>Find a community space</h1><p>Search available rooms by date, time and group size. Booking requests are reviewed by staff.</p></section>
+    <section className="hero"><p className="section-label">Room availability</p><h1>Find a community space</h1><p>Search available rooms by date, time, group size and facilities. Booking requests are reviewed by staff.</p></section>
     <form className="filter-card" onSubmit={e=>{e.preventDefault();loadRooms()}}>
       <label>Date<input type="date" min={new Date().toISOString().slice(0,10)} value={date} onChange={e=>setDate(e.target.value)} required/></label>
       <label>Start time<input type="time" value={start} onChange={e=>setStart(e.target.value)} required/></label>
       <label>End time<input type="time" value={end} onChange={e=>setEnd(e.target.value)} required/></label>
       <label>People<input type="number" inputMode="numeric" min="1" max="1000" value={people} onChange={e=>setPeople(Number(e.target.value))} required/></label>
+      <label>Facility<select value={facility} onChange={e=>setFacility(e.target.value)}><option value="">Any facility</option>{facilities.map(f=><option key={f.facility_id} value={f.facility_id}>{f.facility_name}</option>)}</select></label>
       <button className="primary" type="submit" disabled={busy}>{busy?'Checking rooms…':'Search rooms'}</button>
     </form>
+    {facilityError&&<p role="alert" className="notice error">Facility filters unavailable: {facilityError}</p>}
     <div className="section-head"><h2>Available rooms</h2><span aria-live="polite">{busy?'Checking availability':`${rooms.length} ${rooms.length===1?'result':'results'}`}</span></div>
     {error&&<div role="alert" className="notice error">{error}<button className="text-link" onClick={loadRooms}>Try again</button></div>}
-    {busy ? <RoomSkeleton/> : rooms.length === 0 && !error ? <div className="empty-state"><h3>No rooms match this search</h3><p>Try another date, time or smaller group size.</p><button className="secondary" onClick={()=>{setDate(initialDate());setPeople(10);setStart('18:00');setEnd('20:00')}}>Reset search</button></div> : <section className="room-grid" aria-label="Available rooms">
+    {busy ? <RoomSkeleton/> : rooms.length === 0 && !error ? <div className="empty-state"><h3>No rooms match this search</h3><p>Try another date, time, facility or smaller group size.</p><button className="secondary" onClick={()=>{setDate(initialDate());setPeople(10);setStart('18:00');setEnd('20:00');setFacility('')}}>Reset search</button></div> : <section className="room-grid" aria-label="Available rooms">
       {rooms.map(r=><article className="room-card" key={r.room_id}>
         <div className="room-image" aria-hidden="true"><span>{r.room_name.charAt(0)}</span></div>
         <div className="room-body"><span className="status ok">Available</span><h3>{r.room_name}</h3><p>{r.centre_name}</p>
@@ -301,6 +307,54 @@ function MineView({token,user,setView}) {
     <section className="panel booking-list-panel">{loading ? <TableSkeleton/> : <BookingTable rows={bookings} busy={busy} onCancel={cancel} onEmptyAction={()=>setView('search')}/>}</section>
   </main>
 }
+function StaffRoomManagement({token}) {
+  const [rooms,setRooms]=useState([])
+  const [error,setError]=useState('')
+  const [message,setMessage]=useState('')
+  const [busy,setBusy]=useState(false)
+  const load=useCallback(async()=>{
+    try{setRooms(await api('/api/staff/rooms',{token}));setError('')}
+    catch(e){setError(e.message)}
+  },[token])
+  useEffect(()=>{load()},[load])
+  async function save(e,id){
+    e.preventDefault();setBusy(true);setError('');setMessage('')
+    const form=new FormData(e.currentTarget)
+    try{
+      await api('/api/staff/rooms/'+id,{method:'PATCH',token,body:{capacity:Number(form.get('capacity')),isActive:form.get('active')==='true'}})
+      setMessage('Room settings saved.');await load()
+    }catch(e){setError(e.message)}finally{setBusy(false)}
+  }
+  return <section className="panel">
+    <div className="section-head"><div><h2>Room administration</h2><p className="muted">Manage room capacity and availability. Existing approved bookings are protected.</p></div><button className="secondary small" onClick={load}>Refresh rooms</button></div>
+    {error&&<p role="alert" className="inline-feedback error">{error}</p>}
+    {message&&<p role="status" className="inline-feedback success">{message}</p>}
+    {rooms.map(room=><form className="form-grid" key={room.room_id+'-'+room.capacity+'-'+room.is_active} onSubmit={e=>save(e,room.room_id)}>
+      <div className="full"><strong>{room.room_name}</strong><p className="muted">{room.centre_name}</p></div>
+      <label>Capacity<input name="capacity" type="number" min="1" max="1000" required defaultValue={room.capacity}/></label>
+      <label>Room status<select name="active" defaultValue={String(room.is_active)}><option value="true">Active</option><option value="false">Inactive</option></select></label>
+      <div className="actions full"><button className="secondary" disabled={busy}>Save room settings</button></div>
+    </form>)}
+  </section>
+}
+function StaffReports({token}) {
+  const [status,setStatus]=useState('ALL')
+  const [error,setError]=useState('')
+  const [busy,setBusy]=useState(false)
+  async function download(){
+    setBusy(true);setError('')
+    try{
+      const r=await fetch(API+'/api/staff/reports/bookings.csv?status='+encodeURIComponent(status),{headers:{Authorization:'Bearer '+token}})
+      if(!r.ok)throw new Error('Report unavailable ('+r.status+').')
+      const url=URL.createObjectURL(await r.blob())
+      const link=document.createElement('a');link.href=url;link.download='mccbs-bookings.csv';document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)
+    }catch(e){setError(e.message)}finally{setBusy(false)}
+  }
+  return <section className="panel"><h2>Booking report</h2><p className="muted">Export booking references, locations, times, attendance and status without resident contact details.</p>
+    <div className="form-grid"><label>Booking status<select value={status} onChange={e=>setStatus(e.target.value)}>{['ALL','PENDING','APPROVED','REJECTED','CANCELLED'].map(s=><option key={s} value={s}>{s==='ALL'?'All':s.charAt(0)+s.slice(1).toLowerCase()}</option>)}</select></label><div className="actions"><button className="secondary" disabled={busy} onClick={download}>{busy?'Preparing report…':'Export booking CSV'}</button></div></div>
+    {error&&<p role="alert" className="inline-feedback error">{error}</p>}
+  </section>
+}
 function StaffView({token}) {
   const [rows,setRows]=useState([])
   const [summary,setSummary]=useState({pending:0,approved:0,rejected:0,activeBlocks:0})
@@ -309,12 +363,15 @@ function StaffView({token}) {
   const [busy,setBusy]=useState(false)
   const [loading,setLoading]=useState(true)
   const [blockOpen,setBlockOpen]=useState(false)
-  const [roomId,setRoomId]=useState('1')
+  const [roomId,setRoomId]=useState('')
+  const [blockRooms,setBlockRooms]=useState([])
+  const [blockStart,setBlockStart]=useState('09:00')
+  const [blockEnd,setBlockEnd]=useState('10:00')
   const [date,setDate]=useState(initialDate())
   const [reason,setReason]=useState('Maintenance')
   const load=useCallback(async()=>{
     setLoading(true)
-    try {const [b,s]=await Promise.all([api('/api/staff/bookings',{token}),api('/api/staff/summary',{token})]);setRows(b);setSummary(s);setError('')}
+    try {const [b,s,rooms]=await Promise.all([api('/api/staff/bookings',{token}),api('/api/staff/summary',{token}),api('/api/staff/rooms',{token})]);setRows(b);setSummary(s);setBlockRooms(rooms.filter(r=>r.is_active));setError('')}
     catch(e){setError(e.message)}finally{setLoading(false)}
   },[token])
   useEffect(()=>{load()},[load])
@@ -328,7 +385,7 @@ function StaffView({token}) {
   async function block(e){
     e.preventDefault();setBusy(true);setError('')
     try{await api('/api/staff/room-blocks',{token,method:'POST',body:{
-      roomId:Number(roomId),reason,startTime:new Date(`${date}T09:00`).toISOString(),endTime:new Date(`${date}T10:00`).toISOString()
+      roomId:Number(roomId),reason,startTime:new Date(`${date}T${blockStart}`).toISOString(),endTime:new Date(`${date}T${blockEnd}`).toISOString()
     }});setBlockOpen(false);await load()}
     catch(e){setError(e.message)}finally{setBusy(false)}
   }
@@ -343,15 +400,19 @@ function StaffView({token}) {
       <div className="metric-secondary"><strong className="numeric">{summary.activeBlocks}</strong><span>Active room blocks</span></div>
     </section>
     {blockOpen&&<form id="room-block-form" className="filter-card room-block-form" onSubmit={block}>
-      <label>Room ID<input type="number" inputMode="numeric" min="1" value={roomId} onChange={e=>setRoomId(e.target.value)} required/></label>
+      <label>Room<select value={roomId} onChange={e=>setRoomId(e.target.value)} required><option value="">Choose a room</option>{blockRooms.map(r=><option value={r.room_id} key={r.room_id}>{r.room_name}</option>)}</select></label>
       <label>Date<input type="date" value={date} onChange={e=>setDate(e.target.value)} required/></label>
+      <label>Start time<input type="time" value={blockStart} onChange={e=>setBlockStart(e.target.value)} required/></label>
+      <label>End time<input type="time" value={blockEnd} onChange={e=>setBlockEnd(e.target.value)} required/></label>
       <label>Reason<input value={reason} onChange={e=>setReason(e.target.value)} required/></label>
-      <button className="primary" disabled={busy}>Block 9:00–10:00 am</button>
+      <button className="primary" disabled={busy}>Block selected time</button>
     </form>}
     {error&&<div className="inline-feedback error" role="alert">{error}</div>}
     <section className="panel booking-list-panel"><div className="section-head table-section-head"><h2>Booking requests</h2><div className="table-section-actions"><label className="inline">Status <select value={filter} onChange={e=>setFilter(e.target.value)}><option value="ALL">All</option><option value="PENDING">Pending</option><option value="APPROVED">Approved</option><option value="REJECTED">Rejected</option></select></label><button className="secondary small" onClick={load}>Refresh</button></div></div>
       {loading ? <TableSkeleton/> : <BookingTable staff rows={visible} busy={busy} onApprove={id=>decision(id,'APPROVED')} onReject={id=>decision(id,'REJECTED')}/>}
     </section>
+    <StaffRoomManagement token={token}/>
+    <StaffReports token={token}/>
     <StaffPromotions token={token}/>
   </main>
 }
