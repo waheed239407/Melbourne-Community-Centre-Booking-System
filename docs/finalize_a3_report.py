@@ -13,7 +13,15 @@ parser.add_argument("--output", type=Path, default=Path("BISY3008_A3_Final_Proje
 parser.add_argument("--facility-screenshot", type=Path)
 parser.add_argument("--room-screenshot", type=Path)
 parser.add_argument("--report-screenshot", type=Path)
+parser.add_argument("--screenshots-dir", type=Path, help="Extracted Chromium screenshot artifact directory")
+parser.add_argument("--team-confirmed", action="store_true", help="Use only after all members confirm the RACI and meeting record")
 args = parser.parse_args()
+if args.screenshots_dir:
+    for option, filename in [("facility_screenshot", "a3-facility-filter.png"), ("room_screenshot", "a3-room-administration.png"), ("report_screenshot", "a3-booking-report.png")]:
+        if getattr(args, option) is None:
+            matches = sorted(args.screenshots_dir.rglob(filename))
+            if matches:
+                setattr(args, option, matches[0])
 d = Document(args.source)
 base = "https://github.com/waheed239407/Melbourne-Community-Centre-Booking-System"
 
@@ -35,13 +43,22 @@ p = replace("Select Request booking", "Select Request booking and submit. My boo
 replace("Choose Community events", "Choose Community events and select Post a free event. Enter the event details and submit for staff review. Approved events appear on the public noticeboard.")
 replace("The supplied Week 5 and 6 record", "The Week 5 and 6 meeting record lists the following dates and topics. Attendance and decisions require member confirmation.")
 replace("All sessions were scheduled", "Sessions were scheduled for 8:00 to 10:00 PM. The separate meeting record contains further detail. Final responsibilities and attendance require team confirmation.")
-replace("The live issue register", "The 30 November A3 workflow passed 30 unit tests, 29 PostgreSQL API checks, six account verification checks, five Chromium tests, a fresh schema and seed, and the frontend build. The dependency audit reported no vulnerabilities. Facility filtering, room settings and CSV access tests passed. Real SMTP, final usability and performance checks, team review and Windows installation remain to be confirmed (MCCBS project team 2026b).")
+replace("The live issue register", "The A3 workflow passed 30 unit tests, 29 PostgreSQL API checks, six account verification checks, five Chromium regression tests and the production build. The audit reported no vulnerabilities. In CI, 100 concurrent room searches succeeded with a 93 ms 95th-percentile response time. Real SMTP delivery, full accessibility, client acceptance and Windows installation remain to be confirmed (MCCBS project team 2026b).")
+
+if args.team_confirmed:
+    for para in d.paragraphs:
+        if para.text.startswith("Proposed responsibilities for team confirmation."):
+            para.text = para.text.replace("Proposed responsibilities for team confirmation.", "The team confirmed the following responsibilities.")
+        elif para.text.startswith("The Week 5 and 6 meeting record"):
+            para.text = "The confirmed Week 5 and 6 meeting record lists the following dates and topics."
+        elif para.text.startswith("Sessions were scheduled"):
+            para.text = "Sessions were scheduled for 8:00 to 10:00 PM. The separate confirmed meeting record contains further detail."
 
 # Add direct references to the release, test evidence and acceptance issue.
 replace("Repository:", "Release: " + base + "/tree/feature/a3-final-readiness")
 replace("Issues:", "Release issue: " + base + "/issues/15")
 replace("PR:", "Pull request: " + base + "/pull/14")
-replace("Task 2 board commit:", "CI results: " + base + "/actions/runs/46462843217")
+replace("Task 2 board commit:", "CI results: " + base + "/actions/runs/46466378127")
 replace("MCCBS project team 2026b,", "MCCBS project team 2026b, A3 release acceptance evidence, GitHub, viewed 30 November 2026, " + base + "/blob/feature/a3-final-readiness/docs/a3-release-test-evidence.md.")
 
 # Optional new screenshots are supplied from the actual running release.
