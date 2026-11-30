@@ -118,6 +118,7 @@ test('staff edits and restores a room, then downloads booking report',async({pag
   await room.getByRole('button',{name:'Save room settings'}).click()
   await expect(admin.getByRole('status')).toHaveText('Room settings saved.')
   await expect(room.getByLabel('Capacity')).toHaveValue('25')
+  await expect(room.getByRole('button',{name:'Save room settings'})).toBeEnabled()
   await admin.screenshot({path:'test-results/screenshots/a3-room-administration.png'})
   await room.getByLabel('Capacity').fill('24')
   await room.getByRole('button',{name:'Save room settings'}).click()
@@ -166,6 +167,7 @@ test('room search fields and submit button can be reached by keyboard',async({pa
   await page.setViewportSize({width:1440,height:900})
   await page.goto('http://localhost:5173/')
   await page.getByRole('button',{name:'Find an available space'}).click()
+  await expect(page.locator('.room-card').first()).toBeVisible()
   await page.getByLabel('Date').focus()
   await expect(page.getByLabel('Date')).toBeFocused()
   // Date controls may expose internal segments to Tab, so check the complete sequence.
