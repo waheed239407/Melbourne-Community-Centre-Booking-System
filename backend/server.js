@@ -8,6 +8,8 @@ const { generateCode, hashCode, codeMatches } = require('./lib/verification')
 const { bcrypt, issueToken, requireAuth, requireRole } = require('./lib/auth')
 const { positiveInteger, validEmail, requiredText, parseTimeRange, validateBooking, statusCanChange } = require('./lib/rules')
 
+const { bookingCsv, sendNextNotice } = require('./lib/release')
+
 const app = express()
 const staffRoles = ['BOOKING_STAFF', 'CENTRE_MANAGER', 'SYSTEM_ADMIN']
 const secret = process.env.JWT_SECRET
@@ -21,7 +23,7 @@ const pool = new Pool({
   password: process.env.PGPASSWORD || process.env.PG_PASSWORD || ''
 })
 const port = Number(process.env.PORT || 3001)
-const origin = process.env.CORS_ORIGIN || 'http://localhost:5173'
+const origin = process.env.CORS_ORIGIN || 'http://127.0.0.1:5173'
 app.use(cors({ origin }))
 app.use(express.json({ limit: '24kb' }))
 const auth = requireAuth(secret)
@@ -178,7 +180,13 @@ app.get('/api/auth/me',auth,async (req,res) => {
     res.json(r.rows[0])
   } catch(e) { errorResponse(res,e) }
 })
+app.get('/api/facilities', async (_req,res) => {
+  try { const q=await pool.query('SELECT facility_id,facility_name FROM facilities ORDER BY facility_name');res.json(q.rows) }
+  catch(e){errorResponse(res,e)}
+})
 app.get('/api/rooms', async (req,res) => {
+  const facilityId=req.query.facilityId===undefined?null:positiveInteger(req.query.facilityId)
+  if(req.query.facilityId!==undefined&&!facilityId)return res.status(400).json({error:'Invalid facility filter.'})
   const minCapacity = req.query.minCapacity ? positiveInteger(req.query.minCapacity) : null
   if (req.query.minCapacity && !minCapacity) return res.status(400).json({error:'Invalid capacity filter.'})
   let dates = null
@@ -192,10 +200,11 @@ app.get('/api/rooms', async (req,res) => {
         JOIN facilities f USING(facility_id) WHERE rf.room_id=r.room_id),'[]'::json) AS facilities
       FROM rooms r JOIN community_centres c USING (centre_id)
       WHERE r.is_active=TRUE AND c.is_active=TRUE AND ($1::integer IS NULL OR r.capacity >= $1)
+      AND ($4::integer IS NULL OR EXISTS (SELECT 1 FROM room_facilities rf WHERE rf.room_id=r.room_id AND rf.facility_id=$4))
       AND ($2::timestamptz IS NULL OR NOT EXISTS
         (SELECT 1 FROM bookings b WHERE b.room_id=r.room_id AND b.status='APPROVED' AND b.start_time<$3 AND b.end_time>$2)
         AND NOT EXISTS (SELECT 1 FROM room_blocks rb WHERE rb.room_id=r.room_id AND rb.start_time<$3 AND rb.end_time>$2))
-      ORDER BY c.centre_name,r.room_name`,[minCapacity,dates?.startTime||null, dates?.endTime||null])
+      ORDER BY c.centre_name,r.room_name`,[minCapacity,dates?.startTime||null, dates?.endTime||null,facilityId])
     res.json(q.rows)
   } catch(e) { errorResponse(res,e) }
 })
@@ -206,7 +215,7 @@ app.post('/api/bookings',auth,async (req,res) => {
   try {
     await client.query('BEGIN')
     await client.query('SELECT pg_advisory_xact_lock($1)',[v.roomId])
-    const room = await client.query('SELECT capacity,is_active FROM rooms WHERE room_id=$1 FOR SHARE',[v.roomId])
+    const room = await client.query('SELECT r.capacity,r.is_active AND c.is_active AS is_active FROM rooms r JOIN community_centres c USING(centre_id) WHERE room_id=$1 FOR SHARE OF r',[v.roomId])
     if (!room.rowCount || !room.rows[0].is_active) { await client.query('ROLLBACK'); return res.status(404).json({error:'Room not found.'}) }
     if (v.attendees > room.rows[0].capacity) { await client.query('ROLLBACK'); return res.status(400).json({error:'Attendee count exceeds room capacity.'}) }
     if (await roomConflict(client,v.roomId,v.startTime,v.endTime)) { await client.query('ROLLBACK'); return res.status(409).json({error:'Room is already booked or blocked at this time.'}) }
@@ -259,6 +268,12 @@ app.patch('/api/staff/bookings/:id/decision',auth,staff,async (req,res) => {
     const b=q.rows[0]
     if (!statusCanChange(b.status,target)){await client.query('ROLLBACK');return res.status(409).json({error:'Only Pending bookings can be decided.'})}
     await client.query('SELECT pg_advisory_xact_lock($1)',[Number(b.room_id)])
+    if(target==='APPROVED'){
+      const room=await client.query('SELECT r.capacity,r.is_active AND c.is_active AS is_active FROM rooms r JOIN community_centres c USING(centre_id) WHERE room_id=$1',[b.room_id])
+      if(!room.rowCount||!room.rows[0].is_active||b.attendees>room.rows[0].capacity||new Date(b.start_time)<=new Date()){
+        await client.query('ROLLBACK');return res.status(409).json({error:'Room unavailable, capacity exceeded or booking has started.'})
+      }
+    }
     if (target==='APPROVED' && await roomConflict(client,b.room_id,b.start_time,b.end_time,b.booking_id)){
       await client.query('ROLLBACK');return res.status(409).json({error:'Cannot approve: conflicting approved booking or room block.'})}
     const u=await client.query('UPDATE bookings SET status=$1,decided_at=NOW(),decided_by=$2 WHERE booking_id=$3 RETURNING booking_id,status,decided_at',
@@ -292,16 +307,42 @@ app.post('/api/staff/room-blocks',auth,staff,async(req,res)=>{
     await logAction(client,req.user.sub,'ROOM_BLOCK',q.rows[0].block_id,'CREATED');await client.query('COMMIT');res.status(201).json(q.rows[0])
   }catch(e){await client.query('ROLLBACK');errorResponse(res,e)}finally{client.release()}
 })
+app.get('/api/staff/rooms',auth,staff,async(_req,res)=>{
+  try{
+    const q=await pool.query('SELECT r.room_id,r.room_name,r.capacity,r.is_active,c.centre_name FROM rooms r JOIN community_centres c USING(centre_id) ORDER BY c.centre_name,r.room_name')
+    res.json(q.rows)
+  }catch(e){errorResponse(res,e)}
+})
 app.patch('/api/staff/rooms/:id',auth,staff,async(req,res)=>{
   const id=positiveInteger(req.params.id)
   const capacity=req.body?.capacity===undefined?null:positiveInteger(req.body.capacity)
-  if(!id || (req.body.capacity!==undefined && !capacity) || (req.body.isActive!==undefined && typeof req.body.isActive!=='boolean'))
-    return res.status(400).json({error:'Invalid room or update.'})
-  try {
-    const q=await pool.query(`UPDATE rooms SET capacity=COALESCE($2,capacity),is_active=COALESCE($3,is_active)
-      WHERE room_id=$1 RETURNING room_id,room_name,capacity,is_active`,[id,capacity,req.body.isActive??null])
-    if(!q.rowCount)return res.status(404).json({error:'Room not found.'})
-    res.json(q.rows[0])
+  const active=req.body?.isActive
+  if(!id || (req.body?.capacity!==undefined && (!capacity||capacity>1000)) || (active!==undefined&&typeof active!=='boolean') || (capacity===null&&active===undefined))
+    return res.status(400).json({error:'Enter a room capacity of 1 to 1000 or an active status.'})
+  const client=await pool.connect()
+  try{
+    await client.query('BEGIN')
+    await client.query('SELECT pg_advisory_xact_lock($1)',[id])
+    const room=await client.query('SELECT room_id FROM rooms WHERE room_id=$1 FOR UPDATE',[id])
+    if(!room.rowCount){await client.query('ROLLBACK');return res.status(404).json({error:'Room not found.'})}
+    const conflict=await client.query(`SELECT EXISTS(SELECT 1 FROM bookings WHERE room_id=$1 AND status='APPROVED'
+      AND end_time>NOW() AND ($2::boolean=FALSE OR ($3::integer IS NOT NULL AND attendees>$3))) AS conflict`,[id,active??null,capacity])
+    if(conflict.rows[0].conflict){await client.query('ROLLBACK');return res.status(409).json({error:'The change conflicts with an approved booking.'})}
+    const q=await client.query(`UPDATE rooms SET capacity=COALESCE($2,capacity),is_active=COALESCE($3,is_active)
+      WHERE room_id=$1 RETURNING room_id,room_name,capacity,is_active`,[id,capacity,active??null])
+    await logAction(client,req.user.sub,'ROOM',id,'UPDATED')
+    await client.query('COMMIT');res.json(q.rows[0])
+  }catch(e){await client.query('ROLLBACK');errorResponse(res,e)}finally{client.release()}
+})
+app.get('/api/staff/reports/bookings.csv',auth,staff,async(req,res)=>{
+  const status=req.query.status||'ALL'
+  if(!['ALL','PENDING','APPROVED','REJECTED','CANCELLED'].includes(status))return res.status(400).json({error:'Invalid booking status.'})
+  try{
+    const q=await pool.query(`SELECT b.booking_id,c.centre_name,r.room_name,b.status,b.start_time,b.end_time,b.attendees
+      FROM bookings b JOIN rooms r USING(room_id) JOIN community_centres c USING(centre_id)
+      WHERE ($1='ALL' OR b.status=$1) ORDER BY b.start_time,b.booking_id`,[status])
+    res.set('Cache-Control','no-store')
+    res.attachment('mccbs-bookings.csv').type('text/csv').send(bookingCsv(q.rows))
   }catch(e){errorResponse(res,e)}
 })
 
@@ -354,5 +395,23 @@ app.patch('/api/staff/promotions/:id',auth,staff,async(req,res)=>{
   }catch(e){await client.query('ROLLBACK');errorResponse(res,e)}finally{client.release()}
 })
 app.use((_req,res)=>res.status(404).json({error:'Endpoint not found.'}))
-if(require.main===module){app.listen(port,'127.0.0.1',()=>console.log(`MCCBS Task 3 API running at http://localhost:${port}`))}
+if(require.main===module){
+  app.listen(port,'127.0.0.1',()=>console.log(`MCCBS API running at http://localhost:${port}`))
+  if(smtpReady && process.env.BOOKING_EMAIL_ENABLED==='true'){
+    const smtpPort=Number(process.env.SMTP_PORT||587)
+    const transporter=nodemailer.createTransport({
+      host:process.env.SMTP_HOST,port:smtpPort,secure:smtpPort===465,requireTLS:smtpPort!==465,
+      auth:process.env.SMTP_USER?{user:process.env.SMTP_USER,pass:process.env.SMTP_PASS}:undefined,
+      connectionTimeout:10000,greetingTimeout:10000,socketTimeout:20000
+    })
+    let sending=false
+    setInterval(async()=>{
+      if(sending)return
+      sending=true
+      try{for(let i=0;i<10;i++){if(!await sendNextNotice(pool,transporter,process.env.SMTP_FROM))break}}
+      catch(e){console.error('Booking notification processing failed:',e.message)}
+      finally{sending=false}
+    },5000).unref()
+  }
+}
 module.exports={app,pool}
