@@ -307,7 +307,7 @@ function MineView({token,user,setView}) {
     <section className="panel booking-list-panel">{loading ? <TableSkeleton/> : <BookingTable rows={bookings} busy={busy} onCancel={cancel} onEmptyAction={()=>setView('search')}/>}</section>
   </main>
 }
-function StaffRoomManagement({token}) {
+function StaffRoomManagement({token,onSaved}) {
   const [rooms,setRooms]=useState([])
   const [error,setError]=useState('')
   const [message,setMessage]=useState('')
@@ -322,7 +322,7 @@ function StaffRoomManagement({token}) {
     const form=new FormData(e.currentTarget)
     try{
       await api('/api/staff/rooms/'+id,{method:'PATCH',token,body:{capacity:Number(form.get('capacity')),isActive:form.get('active')==='true'}})
-      setMessage('Room settings saved.');await load()
+      setMessage('Room settings saved.');await load();await onSaved()
     }catch(e){setError(e.message)}finally{setBusy(false)}
   }
   return <section className="panel">
@@ -411,7 +411,7 @@ function StaffView({token}) {
     <section className="panel booking-list-panel"><div className="section-head table-section-head"><h2>Booking requests</h2><div className="table-section-actions"><label className="inline">Status <select value={filter} onChange={e=>setFilter(e.target.value)}><option value="ALL">All</option><option value="PENDING">Pending</option><option value="APPROVED">Approved</option><option value="REJECTED">Rejected</option></select></label><button className="secondary small" onClick={load}>Refresh</button></div></div>
       {loading ? <TableSkeleton/> : <BookingTable staff rows={visible} busy={busy} onApprove={id=>decision(id,'APPROVED')} onReject={id=>decision(id,'REJECTED')}/>}
     </section>
-    <StaffRoomManagement token={token}/>
+    <StaffRoomManagement token={token} onSaved={load}/>
     <StaffReports token={token}/>
     <StaffPromotions token={token}/>
   </main>
