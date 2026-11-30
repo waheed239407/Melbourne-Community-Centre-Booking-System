@@ -20,7 +20,7 @@ All event listings are free to submit. Staff review them before publication. No 
 
 ## What is working in the source
 
-The project contains implementation code for registration, verification, login, booking creation, availability checks, cancellation, staff decisions, room blocks and free event submissions. PostgreSQL transactions and role checks protect important actions. **Verification status (24 November 2026):** GitHub Actions passed 25 backend unit tests, the frontend production build, the high-severity production dependency audit, and a live PostgreSQL integration job. The integration job executes booking, staff-decision and promotion tests, plus a separate six-check account-registration and verification test. See `docs/task3-verified-test-evidence.md` and the linked GitHub Actions run. A demonstration MP4 has been supplied separately for assessment. Confirm its duration and content against the course requirements before submission.
+The project contains implementation code for registration, verification, login, booking creation, availability checks, cancellation, staff decisions, room blocks and free event submissions. PostgreSQL transactions and role checks protect important actions. **A3 verification:** The application workflow passed 30 unit tests, 29 live PostgreSQL API checks, six account verification checks, the production build and backend dependency audit. A 100-request concurrent read benchmark passed with 93 ms p95 response time in CI. See `docs/a3-release-test-evidence.md` for dated results and remaining acceptance checks.
 
 ## Install on Windows in five steps
 
@@ -74,9 +74,9 @@ To deliver a code by real email, configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM`
 ## Promote a community event for free
 
 1. Sign in and select **Community Events**.
-2. Choose **Promote your event for free**.
+2. Choose **Post a free event**.
 3. Enter an event title, description, future date, category and location. Submit the form.
-4. Sign out and enter the staff demo account, then open **Staff → Event promotion approvals**.
+4. Sign out and enter the staff demo account, then open **Staff → Community event reviews**.
 5. Approve the submission. It then appears on the public Community Events page.
 
 The site does not charge a listing fee. This is an in-project public noticeboard, not a separate live advertising network or a deployed public promotional domain.
@@ -86,7 +86,12 @@ The site does not charge a listing fee. This is an in-project public noticeboard
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/api/health` | PostgreSQL health |
-| GET | `/api/rooms` | Room search |
+| GET | `/api/rooms` | Room search, including facility filtering |
+| GET | `/api/facilities` | Facility catalogue |
+| GET | `/api/staff/rooms` | Staff room catalogue |
+| PATCH | `/api/staff/rooms/:id` | Room capacity and active status |
+| POST | `/api/staff/room-blocks` | Create a room closure |
+| GET | `/api/staff/reports/bookings.csv` | Staff booking CSV export |
 | POST | `/api/auth/register` | Create unverified account |
 | POST | `/api/auth/verify` | Verify email using six-digit code |
 | POST | `/api/auth/resend-verification` | Request another verification code |
@@ -102,7 +107,7 @@ The site does not charge a listing fee. This is an in-project public noticeboard
 
 ## Test and evidence
 
-Run unit tests from `backend` with `npm test`. Twenty-five tests cover existing booking rules and email verification helpers. For the full database flow, start both servers and run `npm run smoke` from `backend`. The smoke test creates test bookings and a test promotion in the **local Task 3 database**. Save its real terminal results for the Task 3 evidence file.
+Run unit tests from `backend` with `npm test`. Thirty tests cover booking rules, account verification, CSV safety and notification delivery states. For the full database flow, start both servers and run `npm run smoke` from `backend`. The smoke test creates test bookings and a test promotion in the **local Task 3 database**. Save its real terminal results for the Task 3 evidence file.
 
 Run `npm run build` from `frontend` to check a production React build. A local browser check should also confirm responsive layout at mobile widths.
 
@@ -129,4 +134,4 @@ See [implementation evidence and sprint status](docs/task3-submission-evidence-r
 - Staff can change room capacity and active status, with safeguards for existing approved bookings, and select a room and time range for closures.
 - Staff can export a filtered booking CSV without resident contact details.
 - Unit tests cover CSV escaping and notification states with a test transport. Live API tests cover facility filtering, access control, room changes and CSV download.
-- The A3 changes require a successful clean-install and regression run. Real SMTP delivery, accessibility and concurrent-user targets require separate acceptance evidence.
+- A fresh PostgreSQL schema, seed, API regression and production build passed in CI. A separate Windows installation, real SMTP delivery, full accessibility review and complete client acceptance remain required.
