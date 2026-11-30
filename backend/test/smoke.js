@@ -85,6 +85,21 @@ async function main(){
   check('Staff can approve promotion',true)
   const listings=await send('/api/promotions')
   check('Approved promotion appears publicly',listings.some(x=>x.promotion_id===promotion.promotion_id))
+  if(process.env.CI==='true'||process.env.RUN_A3_LOAD==='true'){
+    const durations=[]
+    const started=performance.now()
+    const results=await Promise.all(Array.from({length:100},async()=>{
+      const before=performance.now()
+      const response=await fetch(BASE+'/api/rooms?minCapacity=10',{signal:AbortSignal.timeout(15000)})
+      const data=await response.json()
+      durations.push(performance.now()-before)
+      return response.ok&&Array.isArray(data)&&data.length>0
+    }))
+    durations.sort((a,b)=>a-b)
+    const p95=durations[Math.ceil(durations.length*.95)-1]
+    console.log('A3 READ LOAD: '+JSON.stringify({concurrentRequests:100,successes:results.filter(Boolean).length,p95Ms:Math.round(p95),maxMs:Math.round(durations.at(-1)),elapsedMs:Math.round(performance.now()-started)}))
+    assert.ok(results.every(Boolean),'All 100 concurrent room search requests must succeed')
+  }
   console.log(`LIVE SMOKE TEST: ${number} passed, 0 failed. Test rows remain for audit evidence.`)
 }
 main().catch(e=>{console.error(e);process.exit(1)})
