@@ -1,6 +1,6 @@
 # Melbourne Community Centre Booking System
 
-**BISY3008 | Portfolio Task 3 | Case-based capstone project**
+**BISY3008 | A3 Part C final project | Case-based capstone project**
 
 This website helps residents find rooms, request bookings, and share community events. Staff can manage booking decisions and moderate submitted event promotions.
 
@@ -9,7 +9,7 @@ This is a student demonstration project and is not an official Melbourne council
 ## Main pages
 
 - **Home**: a welcoming introduction, main features, and links to room search and local events.
-- **Find a Space**: rooms retrieved from PostgreSQL through the Express API, with date, time and capacity filtering.
+- **Find a Space**: rooms retrieved from PostgreSQL through the Express API, with date, time, capacity and facility filtering.
 - **Sign In and Create Account**: register with a name, email and password.
 - **Email Verification**: newly registered accounts must enter a six-digit code before signing in.
 - **My Bookings**: track requests and cancel eligible bookings.
@@ -112,13 +112,21 @@ Run `npm run build` from `frontend` to check a production React build. A local b
 - Verification codes expire after 15 minutes and are limited to five attempts. Re-sends are time limited.
 - Event submissions are private until staff approval. Public listing data contains no customer email or phone.
 - Verification codes appear in the backend terminal **only for local development when SMTP is not configured**. For a public deployment, set `NODE_ENV=production` and configure email delivery. The server refuses unverified registration when email delivery is unavailable in production.
-- Room-booking notification records are queued in the database. External booking email delivery is not yet implemented.
+- Room-booking notifications are queued in PostgreSQL. Configure a real SMTP provider and explicitly set `BOOKING_EMAIL_ENABLED=true` to enable the booking notification worker. It records SENT or FAILED. Classroom demo addresses are excluded from delivery. Real delivery requires a separate end-to-end check.
 - This is an academic prototype. Production deployment would require further security review, monitoring, anti-abuse controls, accessibility checks and load tests.
 
 ## GitHub collaboration
 
-Work on `feature/task3-core-implementation`. Keep code reviews and commit evidence genuine. Attach the confirmed Week 5–6 meeting records and the demonstration MP4 to the final Task 3 submission. Do not commit your `.env` file, passwords or `node_modules` folders.
+The A3 release candidate is on `feature/a3-final-readiness`; the demonstrated Task 3 baseline remains on `ui/ux-overhaul`. Keep code reviews and commit evidence genuine. Attach the confirmed Week 5–6 meeting records and the demonstration MP4 to the final Task 3 submission. Do not commit your `.env` file, passwords or `node_modules` folders.
 
 ## Task 3 submission evidence register
 
 See [implementation evidence and sprint status](docs/task3-submission-evidence-register.md) for architecture mapping, acceptance scenarios, sprint issue references and remaining verification. Independent peer review and member-specific contribution evidence remain separate acceptance requirements.
+
+## A3 release candidate
+
+- Search by facility using the database catalogue in addition to date, time and group size.
+- Staff can change room capacity and active status, with safeguards for existing approved bookings, and select a room and time range for closures.
+- Staff can export a filtered booking CSV without resident contact details.
+- Unit tests cover CSV escaping and notification states with a test transport. Live API tests cover facility filtering, access control, room changes and CSV download.
+- The A3 changes require a successful clean-install and regression run. Real SMTP delivery, accessibility and concurrent-user targets require separate acceptance evidence.
