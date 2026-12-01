@@ -135,3 +135,11 @@ See [implementation evidence and sprint status](docs/task3-submission-evidence-r
 - Staff can export a filtered booking CSV without resident contact details.
 - Unit tests cover CSV escaping and notification states with a test transport. Live API tests cover facility filtering, access control, room changes and CSV download.
 - A fresh PostgreSQL schema, seed, API regression and production build passed in CI. A separate Windows installation, real SMTP delivery, full accessibility review and complete client acceptance remain required.
+
+## Local connection troubleshooting
+
+Start PostgreSQL, then run `npm start` from backend and `npm run dev` from frontend in separate terminals. Open http://127.0.0.1:5173. The Vite development and preview servers now proxy /api requests to http://127.0.0.1:3001, so a browser hostname mismatch does not block local API calls. Remove obsolete VITE_API_URL overrides from frontend local environment files unless a separate API is intentionally configured. Restart Vite after changing configuration.
+
+Check http://127.0.0.1:3001/api/health first, then http://127.0.0.1:5173/api/health. Both should return a connected database response. If the first fails, inspect the backend terminal, PostgreSQL service and backend .env. If only the second fails, restart the updated Vite server. No database reset is needed for this connectivity fix.
+
+Production hosting requires a same-origin /api reverse proxy or an explicit VITE_API_URL with the matching allowed backend CORS_ORIGIN. The local Vite proxy is not part of a static production deployment.
