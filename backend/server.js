@@ -23,8 +23,13 @@ const pool = new Pool({
   password: process.env.PGPASSWORD || process.env.PG_PASSWORD || ''
 })
 const port = Number(process.env.PORT || 3001)
-const origin = process.env.CORS_ORIGIN || 'http://127.0.0.1:5173'
-app.use(cors({ origin }))
+const allowedOrigins = new Set((process.env.CORS_ORIGIN || 'http://127.0.0.1:5173').split(',').map(value => value.trim()).filter(Boolean))
+if (process.env.NODE_ENV !== 'production') {
+  for (const host of ['localhost','127.0.0.1']) {
+    for (const frontendPort of [5173,4173]) allowedOrigins.add('http://' + host + ':' + frontendPort)
+  }
+}
+app.use(cors({ origin: (origin, callback) => callback(null, !origin || allowedOrigins.has(origin)) }))
 app.use(express.json({ limit: '24kb' }))
 const auth = requireAuth(secret)
 const staff = requireRole(...staffRoles)
