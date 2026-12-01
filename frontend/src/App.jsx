@@ -5,7 +5,7 @@ import VerificationCode from './components/VerificationCode'
 import dashboardScreenshot from './assets/staff-booking-dashboard.svg'
 import './styles.css'
 
-const API = import.meta.env.VITE_API_URL || 'http://localhost:3001'
+const API = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
 const staffRoles = ['BOOKING_STAFF', 'CENTRE_MANAGER', 'SYSTEM_ADMIN']
 const initialDate = () => {
   const d = new Date(Date.now() + 2 * 86400000)
@@ -14,16 +14,22 @@ const initialDate = () => {
 const displayDate = (value) => value ? new Date(value).toLocaleString('en-AU',{dateStyle:'medium',timeStyle:'short'}) : '-'
 
 async function api(path, { method='GET', body, token } = {}) {
-  const response = await fetch(`${API}${path}`, {
+  let response
+  try {
+    response = await fetch(`${API}${path}`, {
     method,
     headers: {
       ...(body ? {'Content-Type':'application/json'} : {}),
       ...(token ? {Authorization:`Bearer ${token}`} : {})
     },
     ...(body ? {body:JSON.stringify(body)} : {})
-  })
-  const data = await response.json().catch(() => ({}))
-  if (!response.ok) throw new Error(data.error || `Request failed: ${response.status}`)
+    })
+  } catch (_) {
+    throw new Error('Cannot reach the backend. Start the backend server and check the API connection.')
+  }
+  const data = await response.json().catch(() => null)
+  if (!response.ok) throw new Error(data?.error || (response.status >= 500 ? 'Backend unavailable. Check the backend terminal and database connection.' : `Request failed: ${response.status}`))
+  if (data === null) throw new Error('Invalid API response. Check the backend address and restart the frontend.')
   return data
 }
 
@@ -171,11 +177,15 @@ function SearchView({user,onBook,setView}) {
     } catch(e){setError(e.message);setRooms([])} finally {setBusy(false)}
   },[date,start,end,people,facility])
   useEffect(()=>{loadRooms()},[]) // Initial availability check uses the displayed search values.
-  useEffect(()=>{api('/api/facilities').then(setFacilities).catch(e=>setFacilityError(e.message))},[])
+  const loadFacilities=useCallback(async()=>{
+    try{setFacilities(await api('/api/facilities'));setFacilityError('')}
+    catch(e){setFacilityError(e.message)}
+  },[])
+  useEffect(()=>{loadFacilities()},[loadFacilities])
   const choose=room=>{if(!user){setView('account');return}onBook({room,date,start,end,people})}
   return <main className="page">
     <section className="hero"><p className="section-label">Room availability</p><h1>Find a community space</h1><p>Search available rooms by date, time, group size and facilities. Booking requests are reviewed by staff.</p></section>
-    <form className="filter-card" onSubmit={e=>{e.preventDefault();loadRooms()}}>
+    <form className="filter-card" onSubmit={e=>{e.preventDefault();loadFacilities();loadRooms()}}>
       <label>Date<input type="date" min={new Date().toISOString().slice(0,10)} value={date} onChange={e=>setDate(e.target.value)} required/></label>
       <label>Start time<input type="time" value={start} onChange={e=>setStart(e.target.value)} required/></label>
       <label>End time<input type="time" value={end} onChange={e=>setEnd(e.target.value)} required/></label>
@@ -183,8 +193,8 @@ function SearchView({user,onBook,setView}) {
       <label>Facility<select value={facility} onChange={e=>setFacility(e.target.value)}><option value="">Any facility</option>{facilities.map(f=><option key={f.facility_id} value={f.facility_id}>{f.facility_name}</option>)}</select></label>
       <button className="primary" type="submit" disabled={busy}>{busy?'Checking rooms…':'Search rooms'}</button>
     </form>
-    {facilityError&&<p role="alert" className="notice error">Facility filters unavailable: {facilityError}</p>}
-    <div className="section-head"><h2>Available rooms</h2><span aria-live="polite">{busy?'Checking availability':`${rooms.length} ${rooms.length===1?'result':'results'}`}</span></div>
+    {facilityError&&<p role="alert" className="notice error">Facility filters unavailable: {facilityError} <button type="button" className="text-link" onClick={loadFacilities}>Retry facilities</button></p>}
+    <div className="section-head"><h2>Available rooms</h2><span aria-live="polite">{busy?'Checking availability':error?'Availability unavailable':`${rooms.length} ${rooms.length===1?'result':'results'}`}</span></div>
     {error&&<div role="alert" className="notice error">{error}<button className="text-link" onClick={loadRooms}>Try again</button></div>}
     {busy ? <RoomSkeleton/> : rooms.length === 0 && !error ? <div className="empty-state"><h3>No rooms match this search</h3><p>Try another date, time, facility or smaller group size.</p><button className="secondary" onClick={()=>{setDate(initialDate());setPeople(10);setStart('18:00');setEnd('20:00');setFacility('')}}>Reset search</button></div> : <section className="room-grid" aria-label="Available rooms">
       {rooms.map(r=><article className="room-card" key={r.room_id}>
@@ -207,10 +217,11 @@ function PromotionsView({user,token,setView}) {
   const [statusError,setStatusError]=useState(false)
   const [loading,setLoading]=useState(false)
   const [pageLoading,setPageLoading]=useState(true)
+  const [loadError,setLoadError]=useState('')
   const reload=useCallback(async()=>{
     setPageLoading(true)
-    try{setEvents(await api('/api/promotions'));if(token)setMine(await api('/api/promotions/mine',{token}));setStatusError(false)}
-    catch(e){setStatus(e.message);setStatusError(true)}finally{setPageLoading(false)}
+    try{setEvents(await api('/api/promotions'));if(token)setMine(await api('/api/promotions/mine',{token}));setLoadError('')}
+    catch(e){setLoadError(e.message)}finally{setPageLoading(false)}
   },[token])
   useEffect(()=>{reload()},[reload])
   async function submit(e){
@@ -224,7 +235,7 @@ function PromotionsView({user,token,setView}) {
     <div className="page promo-content"><div className="section-heading"><div><h2>Upcoming community events</h2><p>Only staff-approved listings appear publicly.</p></div><label className="category-picker">Event type <select value={category} onChange={e=>setCategory(e.target.value)}>{['All','Workshop','Community Event','Class','Meetup'].map(c=><option key={c}>{c}</option>)}</select></label></div>
       {status&&<div className={`inline-feedback ${statusError?'error':'success'}`} role={statusError?'alert':'status'}>{status}</div>}
       {pageLoading ? <div className="event-grid" aria-busy="true">{[0,1,2].map(i=><div className="event-card" key={i}><div className="skeleton skeleton-event-image"/><div className="event-content"><div className="skeleton skeleton-title"/><div className="skeleton skeleton-line"/><div className="skeleton skeleton-line short"/></div></div>)}</div>
-      : visible.length ? <section className="event-grid" aria-label="Community events">{visible.map(event=><article className="event-card" key={event.promotion_id}><div className="event-visual"><span>{event.category}</span><strong>{new Date(event.event_date+'T00:00').toLocaleDateString('en-AU',{day:'2-digit',month:'short'})}</strong></div><div className="event-content"><h3 title={event.title}>{event.title}</h3><p>{event.description}</p><div className="event-location">{event.location}</div></div></article>)}</section>
+      : loadError ? <div className="notice error" role="alert">Events unavailable: {loadError} <button type="button" className="text-link" onClick={reload}>Try again</button></div> : visible.length ? <section className="event-grid" aria-label="Community events">{visible.map(event=><article className="event-card" key={event.promotion_id}><div className="event-visual"><span>{event.category}</span><strong>{new Date(event.event_date+'T00:00').toLocaleDateString('en-AU',{day:'2-digit',month:'short'})}</strong></div><div className="event-content"><h3 title={event.title}>{event.title}</h3><p>{event.description}</p><div className="event-location">{event.location}</div></div></article>)}</section>
       : <div className="empty-state"><h3>No approved events in this category</h3><p>Try another event type or submit a community event for staff review.</p><button className="secondary" onClick={()=>user?setOpen(true):setView('register')}>Post a free event</button></div>}
       {user&&mine.length>0&&<section className="my-promos"><h2>My event submissions</h2><div className="event-list">{mine.map(p=><div key={p.promotion_id}><strong>{p.title}</strong><span>{p.event_date?.slice(0,10)} · <BookingStatus status={p.status}/></span></div>)}</div></section>}
       {open&&user&&<section className="panel promo-submit" aria-labelledby="post-event-heading"><div className="section-head"><div><h2 id="post-event-heading">Post a community event</h2><p className="muted">Staff will review your listing before it becomes public.</p></div><button className="text-close" aria-label="Close event form" onClick={()=>setOpen(false)}>×</button></div>
