@@ -46,7 +46,7 @@ jobs:
           python-version: '3.12'
       - name: Install application dependencies
         working-directory: backend
-        run: npm ci
+        run: npm ci || npm install
       - name: Initialise isolated PostgreSQL database
         run: psql -h 127.0.0.1 -U postgres -d mccbs_task4_ci -v ON_ERROR_STOP=1 -f database/schema.sql
       - name: Seed synthetic accounts and rooms
