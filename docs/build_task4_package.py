@@ -1,5 +1,5 @@
 from pathlib import Path
-from datetime import date
+from datetime import datetime, timezone
 import json, os, sys, csv
 from collections import Counter
 from docx import Document
@@ -21,7 +21,7 @@ data=json.loads(path.read_text()) if path.exists() else {'results':[],'benchmark
 run=os.environ.get('GITHUB_RUN_ID','')
 commit=os.environ.get('GITHUB_SHA','')
 newlink=base+'/actions/runs/'+run if run else ''
-rows=baseline+[dict(x,level='API / database extension',evidence=newlink,date='2026-12-04 UTC (workflow date recorded in run)') for x in data['results']]
+rows=baseline+[dict(x,level='API / database extension',evidence=newlink,date=datetime.now(timezone.utc).strftime('%Y-%m-%d UTC')) for x in data['results']]
 bench=data['benchmarks']
 passed=sum(x['status']=='Pass' for x in rows)
 failed=sum(x['status']=='Fail' for x in rows)
@@ -82,7 +82,7 @@ p(d,'The detailed execution workbook links each result to its requirement and te
 d.add_page_break()
 h(d,'Part A. Functional and integration testing')
 sub(d,'A1. Test scope and method')
-p(d,'The 1 December baseline used Node.js 22, PostgreSQL 18, a freshly applied schema, seeded synthetic accounts and Chromium. The application revision was 6805e6d8d26a4fa79ba81ed2abb76fd5a42699cc. Unit tests checked validation and helper functions. Live API tests checked stored records and permissions. Browser tests checked visible workflows and responsive layouts. The Task 4 extension uses a separate seeded test database and disables real email delivery.')
+p(d,'The 1 December baseline (MCCBS project team 2026b, 2026c) used Node.js 22, PostgreSQL 18, a freshly applied schema, seeded synthetic accounts and Chromium. The application revision was 6805e6d8d26a4fa79ba81ed2abb76fd5a42699cc. Unit tests checked validation and helper functions. Live API tests checked stored records and permissions. Browser tests checked visible workflows and responsive layouts. The Task 4 extension uses a separate seeded test database and disables real email delivery.')
 table(d,['Suite','Recorded checks','Outcome'],[('Unit tests',30,'30 pass'),('Live API and database',29,'29 pass'),('Account verification',6,'6 pass'),('Chromium',9,'9 pass'),('Task 4 extension',len(data['results']),str(sum(x['status']=='Pass' for x in data['results']))+' pass')],[79,42,50])
 sub(d,'A2. Requirements evaluation')
 table(d,['Requirement','Evidence and interpretation'],[
