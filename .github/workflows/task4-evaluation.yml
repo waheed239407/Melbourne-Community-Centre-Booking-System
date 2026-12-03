@@ -3,6 +3,8 @@ on:
   push:
     branches: ['feature/a3-final-readiness']
     paths: ['backend/test/task4.evaluation.js','docs/task4-baseline-results.json','docs/build_task4_package.py','.github/workflows/task4-evaluation.yml']
+  pull_request:
+    paths: ['backend/test/task4.evaluation.js','docs/task4-baseline-results.json','docs/build_task4_package.py','.github/workflows/task4-evaluation.yml']
   workflow_dispatch:
 
 jobs:
