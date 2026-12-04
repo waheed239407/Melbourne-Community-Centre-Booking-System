@@ -1,6 +1,6 @@
 # Melbourne Community Centre Booking System
 
-**BISY3008 | Portfolio Task 3 | Case-based capstone project**
+**BISY3008 | A3 Part C final project | Case-based capstone project**
 
 This website helps residents find rooms, request bookings, and share community events. Staff can manage booking decisions and moderate submitted event promotions.
 
@@ -9,7 +9,7 @@ This is a student demonstration project and is not an official Melbourne council
 ## Main pages
 
 - **Home**: a welcoming introduction, main features, and links to room search and local events.
-- **Find a Space**: rooms retrieved from PostgreSQL through the Express API, with date, time and capacity filtering.
+- **Find a Space**: rooms retrieved from PostgreSQL through the Express API, with date, time, capacity and facility filtering.
 - **Sign In and Create Account**: register with a name, email and password.
 - **Email Verification**: newly registered accounts must enter a six-digit code before signing in.
 - **My Bookings**: track requests and cancel eligible bookings.
@@ -20,7 +20,7 @@ All event listings are free to submit. Staff review them before publication. No 
 
 ## What is working in the source
 
-The project contains implementation code for registration, verification, login, booking creation, availability checks, cancellation, staff decisions, room blocks and free event submissions. PostgreSQL transactions and role checks protect important actions. **Verification status (24 November 2026):** GitHub Actions passed 25 backend unit tests, the frontend production build, the high-severity production dependency audit, and a live PostgreSQL integration job. The integration job executes booking, staff-decision and promotion tests, plus a separate six-check account-registration and verification test. See `docs/task3-verified-test-evidence.md` and the linked GitHub Actions run. A demonstration MP4 has been supplied separately for assessment. Confirm its duration and content against the course requirements before submission.
+The project contains implementation code for registration, verification, login, booking creation, availability checks, cancellation, staff decisions, room blocks and free event submissions. PostgreSQL transactions and role checks protect important actions. **A3 verification:** The application workflow passed 30 unit tests, 29 live PostgreSQL API checks, six account verification checks, the production build and backend dependency audit. A 100-request concurrent read benchmark passed with 93 ms p95 response time in CI. See `docs/a3-release-test-evidence.md` for dated results and remaining acceptance checks.
 
 ## Install on Windows in five steps
 
@@ -74,9 +74,9 @@ To deliver a code by real email, configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM`
 ## Promote a community event for free
 
 1. Sign in and select **Community Events**.
-2. Choose **Promote your event for free**.
+2. Choose **Post a free event**.
 3. Enter an event title, description, future date, category and location. Submit the form.
-4. Sign out and enter the staff demo account, then open **Staff → Event promotion approvals**.
+4. Sign out and enter the staff demo account, then open **Staff → Community event reviews**.
 5. Approve the submission. It then appears on the public Community Events page.
 
 The site does not charge a listing fee. This is an in-project public noticeboard, not a separate live advertising network or a deployed public promotional domain.
@@ -86,7 +86,12 @@ The site does not charge a listing fee. This is an in-project public noticeboard
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/api/health` | PostgreSQL health |
-| GET | `/api/rooms` | Room search |
+| GET | `/api/rooms` | Room search, including facility filtering |
+| GET | `/api/facilities` | Facility catalogue |
+| GET | `/api/staff/rooms` | Staff room catalogue |
+| PATCH | `/api/staff/rooms/:id` | Room capacity and active status |
+| POST | `/api/staff/room-blocks` | Create a room closure |
+| GET | `/api/staff/reports/bookings.csv` | Staff booking CSV export |
 | POST | `/api/auth/register` | Create unverified account |
 | POST | `/api/auth/verify` | Verify email using six-digit code |
 | POST | `/api/auth/resend-verification` | Request another verification code |
@@ -102,7 +107,7 @@ The site does not charge a listing fee. This is an in-project public noticeboard
 
 ## Test and evidence
 
-Run unit tests from `backend` with `npm test`. Twenty-five tests cover existing booking rules and email verification helpers. For the full database flow, start both servers and run `npm run smoke` from `backend`. The smoke test creates test bookings and a test promotion in the **local Task 3 database**. Save its real terminal results for the Task 3 evidence file.
+Run unit tests from `backend` with `npm test`. Thirty tests cover booking rules, account verification, CSV safety and notification delivery states. For the full database flow, start both servers and run `npm run smoke` from `backend`. The smoke test creates test bookings and a test promotion in the **local Task 3 database**. Save its real terminal results for the Task 3 evidence file.
 
 Run `npm run build` from `frontend` to check a production React build. A local browser check should also confirm responsive layout at mobile widths.
 
@@ -112,13 +117,29 @@ Run `npm run build` from `frontend` to check a production React build. A local b
 - Verification codes expire after 15 minutes and are limited to five attempts. Re-sends are time limited.
 - Event submissions are private until staff approval. Public listing data contains no customer email or phone.
 - Verification codes appear in the backend terminal **only for local development when SMTP is not configured**. For a public deployment, set `NODE_ENV=production` and configure email delivery. The server refuses unverified registration when email delivery is unavailable in production.
-- Room-booking notification records are queued in the database. External booking email delivery is not yet implemented.
+- Room-booking notifications are queued in PostgreSQL. Configure a real SMTP provider and explicitly set `BOOKING_EMAIL_ENABLED=true` to enable the booking notification worker. It records SENT or FAILED. Classroom demo addresses are excluded from delivery. Real delivery requires a separate end-to-end check.
 - This is an academic prototype. Production deployment would require further security review, monitoring, anti-abuse controls, accessibility checks and load tests.
 
 ## GitHub collaboration
 
-Work on `feature/task3-core-implementation`. Keep code reviews and commit evidence genuine. Attach the confirmed Week 5–6 meeting records and the demonstration MP4 to the final Task 3 submission. Do not commit your `.env` file, passwords or `node_modules` folders.
+The A3 release candidate is on `feature/a3-final-readiness`; the demonstrated Task 3 baseline remains on `ui/ux-overhaul`. Keep code reviews and commit evidence genuine. Attach the confirmed Week 5–6 meeting records and the demonstration MP4 to the final Task 3 submission. Do not commit your `.env` file, passwords or `node_modules` folders.
 
 ## Task 3 submission evidence register
 
 See [implementation evidence and sprint status](docs/task3-submission-evidence-register.md) for architecture mapping, acceptance scenarios, sprint issue references and remaining verification. Independent peer review and member-specific contribution evidence remain separate acceptance requirements.
+
+## A3 release candidate
+
+- Search by facility using the database catalogue in addition to date, time and group size.
+- Staff can change room capacity and active status, with safeguards for existing approved bookings, and select a room and time range for closures.
+- Staff can export a filtered booking CSV without resident contact details.
+- Unit tests cover CSV escaping and notification states with a test transport. Live API tests cover facility filtering, access control, room changes and CSV download.
+- A fresh PostgreSQL schema, seed, API regression and production build passed in CI. A separate Windows installation, real SMTP delivery, full accessibility review and complete client acceptance remain required.
+
+## Local connection troubleshooting
+
+Start PostgreSQL, then run `npm start` from backend and `npm run dev` from frontend in separate terminals. Open http://127.0.0.1:5173. The Vite development and preview servers now proxy /api requests to http://127.0.0.1:3001, so a browser hostname mismatch does not block local API calls. Remove obsolete VITE_API_URL overrides from frontend local environment files unless a separate API is intentionally configured. Restart Vite after changing configuration.
+
+Check http://127.0.0.1:3001/api/health first, then http://127.0.0.1:5173/api/health. Both should return a connected database response. If the first fails, inspect the backend terminal, PostgreSQL service and backend .env. If only the second fails, restart the updated Vite server. No database reset is needed for this connectivity fix.
+
+Production hosting requires a same-origin /api reverse proxy or an explicit VITE_API_URL with the matching allowed backend CORS_ORIGIN. The local Vite proxy is not part of a static production deployment.
