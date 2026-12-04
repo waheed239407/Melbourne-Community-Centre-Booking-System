@@ -78,3 +78,17 @@ jobs:
           path: task4-package/
           if-no-files-found: error
           retention-days: 30
+
+      - name: Package verified A3 source
+        if: success()
+        run: |
+          mkdir -p /tmp/a3-source
+          git archive --format=zip --prefix=MCCBS/ --output=/tmp/a3-source/BISY3008_A3_MCCBS_Source_Code.zip HEAD
+          unzip -t /tmp/a3-source/BISY3008_A3_MCCBS_Source_Code.zip
+      - name: Upload A3 source archive
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: A3-tested-source-archive
+          path: /tmp/a3-source/BISY3008_A3_MCCBS_Source_Code.zip
+          retention-days: 30
