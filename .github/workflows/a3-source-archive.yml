@@ -1,0 +1,26 @@
+name: A3 source release archive
+on:
+  push:
+    branches: ['feature/a3-final-readiness']
+    paths: ['.github/workflows/a3-source-archive.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: '00df74a53a55a2828719d81f85a971a62c7eb416'
+      - name: Create tested source archive
+        run: |
+          mkdir -p /tmp/a3-source
+          git archive --format=zip --prefix=MCCBS/ --output=/tmp/a3-source/BISY3008_A3_MCCBS_Source_Code.zip HEAD
+          unzip -t /tmp/a3-source/BISY3008_A3_MCCBS_Source_Code.zip
+          git rev-parse HEAD
+      - uses: actions/upload-artifact@v4
+        with:
+          name: A3-tested-source-archive
+          path: /tmp/a3-source/BISY3008_A3_MCCBS_Source_Code.zip
+          retention-days: 30
