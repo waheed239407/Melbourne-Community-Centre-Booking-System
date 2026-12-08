@@ -124,3 +124,33 @@ INSERT INTO roles (role_name) VALUES
     ('CENTRE_MANAGER'),
     ('SYSTEM_ADMIN')
 ON CONFLICT (role_name) DO NOTHING;
+
+-- Task 3 incremental requirement: record number of expected attendees.
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS attendees INTEGER NOT NULL DEFAULT 1 CHECK (attendees > 0);
+
+-- Task 3 website improvements: verify newly registered accounts before login.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified_at TIMESTAMPTZ;
+CREATE TABLE IF NOT EXISTS email_verification_challenges (
+    user_id UUID PRIMARY KEY REFERENCES users(user_id) ON DELETE CASCADE,
+    code_hash CHAR(64) NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    expires_at TIMESTAMPTZ NOT NULL,
+    attempt_count SMALLINT NOT NULL DEFAULT 0 CHECK (attempt_count BETWEEN 0 AND 5)
+);
+
+-- Free community promotion board. Only staff-approved entries are displayed publicly.
+CREATE TABLE IF NOT EXISTS community_promotions (
+    promotion_id BIGSERIAL PRIMARY KEY,
+    created_by UUID NOT NULL REFERENCES users(user_id) ON DELETE RESTRICT,
+    title VARCHAR(120) NOT NULL,
+    description VARCHAR(1000) NOT NULL,
+    event_date DATE NOT NULL,
+    location VARCHAR(150) NOT NULL,
+    category VARCHAR(35) NOT NULL CHECK (category IN ('Workshop','Community Event','Class','Meetup')),
+    status VARCHAR(12) NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING','APPROVED','REJECTED')),
+    reviewed_by UUID REFERENCES users(user_id) ON DELETE SET NULL,
+    reviewed_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_promotions_public ON community_promotions(status,event_date);
+CREATE INDEX IF NOT EXISTS idx_promotions_user ON community_promotions(created_by,created_at DESC);
